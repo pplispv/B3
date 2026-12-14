@@ -97,7 +97,7 @@ button.ghost{background:transparent;color:var(--pri)}button:disabled{opacity:.5}
 <div class="bar" id="bar" hidden><div><button id="btnSave">Simpan ke logbook</button></div></div>
 
 <script>
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyThx8zIoJF0apv9xzUQNLwyNAuZO9UlS5FJPIOaEqXfQSaHDIaRFZwDPX_QPwubtiq/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0PVS21H1-oriaPlifkBENIv_KH507cnPNV3kNTOV3h5Ft9OryYULuM_Veuix2IAP7/exec';
 const $ = id => document.getElementById(id);
 let cfg = null, photoB64 = '', nettoOcr = null, entryId = crypto.randomUUID(), busy = false, stream = null;
 
@@ -143,10 +143,10 @@ async function startCam() {
 }
 function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
 
-function toJpeg(src, w, h, max = 1600) {
+function toJpeg(src, w, h, max = 1280) {
   const s = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
   c.width = Math.round(w * s); c.height = Math.round(h * s); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', .85).split(',')[1];
+  return c.toDataURL('image/jpeg', .8).split(',')[1];
 }
 function fromFile(file) {
   return new Promise((ok, no) => {
@@ -160,7 +160,9 @@ async function process(b64) {
   stopCam(); photoB64 = b64; nettoOcr = null;
   $('preview').src = 'data:image/jpeg;base64,' + b64;
   $('scan').hidden = true; $('review').hidden = false; $('bar').hidden = false; scrollTo(0, 0);
-  $('btnSave').disabled = true; show($('ocrMsg'), 'Membaca foto...', 'warn');
+  $('btnSave').disabled = true;
+  const t0 = Date.now(), tick = setInterval(() => show($('ocrMsg'), 'Membaca foto... ' + Math.round((Date.now() - t0) / 1000) + ' detik', 'warn'), 500);
+  show($('ocrMsg'), 'Membaca foto...', 'warn');
   try {
     const r = await api({ action: 'ocr', image: b64 });
     if (!r.ok) throw new Error(r.error);
@@ -168,8 +170,9 @@ async function process(b64) {
     $('netto').value = d.netto ?? ''; $('tanggal').value = d.tanggal || ''; $('jam').value = d.jam || '';
     ['netto', 'tanggal', 'jam'].forEach(k => $(k).classList.toggle('low', d[k] == null || d.confidence === 'low'));
     const low = d.confidence !== 'high' || d.catatan;
-    show($('ocrMsg'), 'Keyakinan bacaan: ' + d.confidence + (d.catatan ? '. ' + d.catatan : '') + '. Cocokkan dengan foto.', low ? 'warn' : 'ok');
-  } catch (e) { show($('ocrMsg'), 'Pembacaan otomatis gagal (' + e.message + '). Isi netto, tanggal, dan jam secara manual dari foto.', 'err'); }
+    clearInterval(tick);
+    show($('ocrMsg'), 'Dibaca dalam ' + Math.round((Date.now() - t0) / 1000) + ' detik. Keyakinan bacaan: ' + d.confidence + (d.catatan ? '. ' + d.catatan : '') + '. Cocokkan dengan foto.', low ? 'warn' : 'ok');
+  } catch (e) { clearInterval(tick); show($('ocrMsg'), 'Pembacaan otomatis gagal (' + e.message + '). Isi netto, tanggal, dan jam secara manual dari foto.', 'err'); }
   $('btnSave').disabled = false; validate();
 }
 
